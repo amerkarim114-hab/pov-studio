@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POV Studio - caption cards for short clips</title>
+<style>
+  :root { color-scheme: dark; --bg:#0c0d11; --panel:#15171d; --line:#262a34; --ink:#eef1f7; --muted:#9aa3b5; --accent:#7cf3c1; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:28px 24px 10px; max-width:1080px; margin:0 auto; }
+  h1 { margin:0 0 8px; font-size:clamp(24px,3.6vw,34px); letter-spacing:-.01em; }
+  header p { margin:0; color:var(--muted); font-size:15px; line-height:1.6; max-width:620px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:24px; display:grid; grid-template-columns: 1fr 320px; gap:24px; align-items:start; }
+  @media (max-width:820px) { .wrap { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:20px; }
+  label { display:block; font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; }
+  input[type=text], textarea { width:100%; background:#0e1015; border:1px solid var(--line); border-radius:12px;
+    color:var(--ink); padding:12px 14px; font-size:15px; font-family:inherit; outline:none; resize:vertical; }
+  input[type=text]:focus, textarea:focus { border-color:#3c6f5c; }
+  .field { margin-bottom:18px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  button { border:0; border-radius:12px; padding:11px 16px; font-size:14px; font-weight:600; cursor:pointer; background:#232833; color:var(--ink); }
+  button.primary { background:var(--accent); color:#07211a; }
+  button:hover { filter:brightness(1.08); }
+  .frame { position:relative; aspect-ratio:9/16; width:100%; border-radius:16px; overflow:hidden;
+    background: linear-gradient(160deg,#1b2130,#0d1016 60%); display:flex; align-items:flex-end; padding:18px;
+    border:1px solid var(--line); }
+  .frame .pov { font-size:clamp(18px,4.6vw,26px); font-weight:800; line-height:1.22; letter-spacing:-.01em;
+    text-shadow:0 2px 18px rgba(0,0,0,.55); }
+  .frame .pov span { color:var(--accent); }
+  .frame .sub { position:absolute; top:16px; left:18px; font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:#c8d2e2; opacity:.75; }
+  .frame .bar { position:absolute; left:18px; right:18px; bottom:8px; height:3px; border-radius:2px; background:rgba(255,255,255,.16); }
+  .frame .bar i { display:block; height:100%; width:42%; border-radius:2px; background:#fff; }
+  .hint { color:var(--muted); font-size:12.5px; margin-top:12px; line-height:1.6; }
+  .presets { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .presets button { font-size:12.5px; padding:7px 11px; background:#1b1f27; border:1px solid var(--line); font-weight:500; }
+  footer { max-width:1080px; margin:0 auto; padding:10px 24px 50px; color:#5e6675; font-size:12.5px; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:26px; background:#1d2430; border:1px solid #33405a;
+    color:#dfe6f2; padding:10px 16px; border-radius:999px; font-size:13px; opacity:0; transition:opacity .2s; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>POV Studio</h1>
+  <p>Type a situation, get the caption card for it. Built for short vertical clips where the whole joke is one line of text over a face.</p>
+</header>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="field">
+      <label for="sit">The situation</label>
+      <textarea id="sit" rows="3" maxlength="120">you open the group chat and it is 400 messages about dinner</textarea>
+    </div>
+    <div class="field">
+      <label for="who">Who is in frame</label>
+      <input id="who" type="text" value="you, pretending to read them all" maxlength="70">
+    </div>
+    <div class="field">
+      <label>Quick starts</label>
+      <div class="presets">
+        <button data-sit="you sent one voice note and now the whole call is typing" data-who="you, watching the three dots">voice note</button>
+        <button data-sit="the deadline was yesterday and the file is called final_final_v3" data-who="you, opening it anyway">deadline</button>
+        <button data-sit="someone says quick question and it is never quick" data-who="you, already tired">quick question</button>
+        <button data-sit="you finally understand the bug and it is one missing comma" data-who="you, at 2am">the bug</button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="primary" id="copy">Copy caption</button>
+      <button id="shuffle">Surprise me</button>
+    </div>
+    <p class="hint">Keep the situation under about twelve words. The caption is the punchline, not the story: if it needs a comma to explain itself, it is too long for a 3 second clip.</p>
+  </div>
+
+  <div>
+    <div class="frame">
+      <div class="sub">POV</div>
+      <div class="pov" id="out">POV: <span>you</span> open the group chat and it is 400 messages about dinner</div>
+      <div class="bar"><i></i></div>
+    </div>
+    <p class="hint" id="meta">9:16 preview. The caption sits in the bottom third so the face stays clear.</p>
+  </div>
+</div>
+
+<footer>Caption cards for vertical clips. Runs entirely in the page, nothing is uploaded.</footer>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+(function () {
+  var sit = document.getElementById('sit');
+  var who = document.getElementById('who');
+  var out = document.getElementById('out');
+  var meta = document.getElementById('meta');
+
+  function escapeHtml(t) {
+    return t.replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function render() {
+    var s = (sit.value || '').trim().replace(/\s+/g, ' ');
+    var w = (who.value || '').trim();
+    if (!s) { out.innerHTML = 'POV: <span>you</span> type something first'; }
+    else if (/^you\b/i.test(s)) { out.innerHTML = 'POV: <span>you</span>' + escapeHtml(s.slice(3)); }
+    else { out.innerHTML = 'POV: <span>you</span> ' + escapeHtml(s); }
+    var words = s ? s.split(' ').length : 0;
+    meta.textContent = words + ' words' + (words > 12 ? ' · long for a 3 second clip, trim it' : ' · fits a 3 second clip');
+    if (w) meta.textContent += ' · frame: ' + w;
+  }
+  sit.addEventListener('input', render);
+  who.addEventListener('input', render);
+  Array.prototype.forEach.call(document.querySelectorAll('.presets button'), function (b) {
+    b.addEventListener('click', function () {
+      sit.value = b.getAttribute('data-sit');
+      who.value = b.getAttribute('data-who');
+      render();
+    });
+  });
+  var ideas = [
+    ['the wifi drops exactly when the upload hits 99%', 'you, staring at the router'],
+    ['you say five more minutes and it is suddenly dark outside', 'you, at your desk'],
+    ['the meeting could have been one sentence', 'you, on mute'],
+    ['everyone agreed on the plan and nobody wrote it down', 'you, the next morning']
+  ];
+  document.getElementById('shuffle').addEventListener('click', function () {
+    var p = ideas[Math.floor(Math.random() * ideas.length)];
+    sit.value = p[0]; who.value = p[1]; render();
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = out.textContent;
+    var t = document.getElementById('toast');
+    var done = function () { t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 1400); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, done); } else { done(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
